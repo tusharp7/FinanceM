@@ -1,0 +1,36 @@
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# Local secrets — never commit
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+
+# Local financial data and statements
+data/
+samples/private/
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+*.xlsx
+*.xls
+*.xlsm
+*.csv
+
+# Frontend
+frontend/node_modules/
+frontend/dist/
+
+# OS / logs
+.DS_Store
+*.log

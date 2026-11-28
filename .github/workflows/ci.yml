@@ -1,0 +1,78 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    name: Backend import check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install dependencies
+        run: pip install -r requirements-dev.txt
+      - name: Compile backend
+        run: python -m compileall -q backend
+      - name: Import app with a throwaway database
+        env:
+          DATABASE_URL: sqlite:////tmp/artha-ci.db
+        run: python -c "from backend.app.main import app; assert app.title"
+
+  frontend:
+    name: Frontend lint and build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install dependencies
+        run: npm ci
+      - name: Lint
+        run: npm run lint
+      - name: Build
+        run: npm run build
+
+  sensitive-files:
+    name: Tracked sensitive files guard
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Reject tracked secrets and financial data
+        run: |
+          set -euo pipefail
+          forbidden="$(
+            git ls-files \
+              | grep -E '(^|/)(\.env($|\.)|data/|samples/private/)|\.(db|db-wal|db-shm|sqlite|sqlite3|xlsx|xls|xlsm|csv|pem|key|p12)$' \
+              | grep -v '^\.env\.example$' \
+              || true
+          )"
+          if [ -n "$forbidden" ]; then
+            echo "::error::Sensitive files must not be tracked:"
+            echo "$forbidden"
+            exit 1
+          fi
+
+  secret-scan:
+    name: Secret scan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
